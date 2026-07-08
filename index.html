@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Viper : Service History, Expenses and Maintenance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#101318; --bg-2:#161a21; --panel:#1b202a; --panel-2:#20262f;
+    --line:#2b323d; --line-soft:#242a33;
+    --ink:#e9edf2; --ink-mid:#aeb6c2; --ink-dim:#7a8494;
+    --glow:#66b2ff; --glow-soft:rgba(102,178,255,.14);
+    --ok:#35c07a; --warn:#f2a33c; --alert:#e5544e; --mod:#9d7bff;
+    --radius:14px; --shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;
+    background:radial-gradient(1200px 600px at 80% -10%, rgba(102,178,255,.10), transparent 60%),
+      radial-gradient(900px 500px at -10% 10%, rgba(157,123,255,.07), transparent 55%), var(--bg);
+    color:var(--ink); font-family:"Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    line-height:1.5; -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1080px;margin:0 auto;padding:26px 20px 80px}
+
+  /* nameplate */
+  .plate{position:relative;background:linear-gradient(180deg,var(--panel),var(--bg-2));
+    border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;box-shadow:var(--shadow);overflow:hidden}
+  .plate::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--glow-soft),transparent);opacity:.5;pointer-events:none}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--glow);border:1px solid rgba(102,178,255,.35);border-radius:999px;padding:5px 11px;margin-bottom:14px;background:rgba(102,178,255,.06)}
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--glow);box-shadow:0 0 10px var(--glow)}
+  h1{font-family:"Oswald",sans-serif;font-weight:700;letter-spacing:.04em;font-size:clamp(34px,7vw,58px);line-height:.95;margin:0;text-transform:uppercase}
+  h1 .sub{display:block;font-size:clamp(13px,2.4vw,17px);font-weight:500;letter-spacing:.22em;color:var(--ink-mid);margin-top:10px}
+  .idgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:20px}
+  .idcell{background:var(--bg-2);border:1px solid var(--line-soft);border-radius:10px;padding:11px 13px}
+  .idcell .k{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim)}
+  .idcell .v{font-family:"JetBrains Mono",monospace;font-size:15px;color:var(--ink);margin-top:4px;font-weight:500}
+  .odo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px;padding-top:18px;border-top:1px dashed var(--line)}
+  .odo .label{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-dim)}
+  .odo .reading{display:flex;gap:4px}
+  .odo .digit{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:26px;color:var(--glow);background:#0c0f14;border:1px solid var(--line);border-radius:6px;padding:4px 9px;text-shadow:0 0 12px rgba(102,178,255,.5)}
+  .odo .unit{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink-dim);align-self:flex-end;padding-bottom:5px}
+
+  /* stat chips */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .stat .n{font-family:"Oswald",sans-serif;font-size:30px;font-weight:600;line-height:1}
+  .stat .l{font-size:12px;color:var(--ink-dim);margin-top:6px;letter-spacing:.04em}
+  .stat.ok .n{color:var(--ok)} .stat.warn .n{color:var(--warn)} .stat.glow .n{color:var(--glow)} .stat.alert .n{color:var(--alert)}
+
+  /* tabs */
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:26px;border-bottom:1px solid var(--line);padding-bottom:0}
+  .tab{border:0;background:transparent;color:var(--ink-mid);cursor:pointer;font-family:"Oswald",sans-serif;text-transform:uppercase;
+    letter-spacing:.06em;font-size:15px;padding:11px 16px;border-radius:9px 9px 0 0;border-bottom:2px solid transparent;transition:.15s}
+  .tab:hover{color:var(--ink)}
+  .tab[aria-selected="true"]{color:var(--glow);border-bottom-color:var(--glow);background:linear-gradient(180deg,rgba(102,178,255,.08),transparent)}
+  .tab .badge-n{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--ink-dim);margin-left:6px}
+  .panel-view{display:none;margin-top:18px}
+  .panel-view.active{display:block}
+
+  /* controls */
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+  .seg{display:inline-flex;background:var(--bg-2);border:1px solid var(--line);border-radius:9px;padding:3px}
+  .seg button{border:0;background:transparent;color:var(--ink-mid);cursor:pointer;font-family:"Oswald",sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:13px;padding:7px 13px;border-radius:7px;transition:.15s}
+  .seg button[aria-pressed="true"]{background:var(--glow);color:#08121e;font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{border:1px solid var(--line);background:var(--bg-2);color:var(--ink-mid);font-size:12px;padding:6px 11px;border-radius:999px;cursor:pointer;transition:.15s;font-weight:500}
+  .chip[aria-pressed="true"]{border-color:var(--glow);color:var(--glow);background:rgba(102,178,255,.08)}
+  .search{margin-left:auto;flex:1 1 180px;min-width:150px;background:var(--bg-2);border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:9px 12px;font-family:"Inter",sans-serif;font-size:14px}
+  .search::placeholder{color:var(--ink-dim)}
+  .search:focus,.seg button:focus-visible,.chip:focus-visible,.tab:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+
+  /* records */
+  .group-label{font-family:"Oswald",sans-serif;text-transform:uppercase;letter-spacing:.16em;font-size:13px;color:var(--ink-dim);margin:24px 4px 12px;display:flex;align-items:center;gap:10px}
+  .group-label::after{content:"";flex:1;height:1px;background:var(--line-soft)}
+  .rec{background:var(--panel);border:1px solid var(--line);border-left-width:3px;border-radius:12px;margin-bottom:10px;overflow:hidden;transition:.15s}
+  .rec:hover{border-color:#3a434f}
+  .rec.s-done{border-left-color:var(--ok)} .rec.s-upcoming{border-left-color:var(--warn)} .rec.s-watch{border-left-color:var(--mod)}
+  .rec.checked{opacity:.55}
+  .rec-head{display:flex;align-items:center;gap:13px;padding:14px 16px;cursor:pointer}
+  .tell{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+  .tell.done{background:var(--ok);box-shadow:0 0 9px rgba(53,192,122,.7)}
+  .tell.upcoming{background:var(--warn);box-shadow:0 0 9px rgba(242,163,60,.7)}
+  .tell.watch{background:var(--mod);box-shadow:0 0 9px rgba(157,123,255,.7)}
+  .rec-title{font-weight:600;font-size:15.5px;flex:1;min-width:0}
+  .rec-title .cat{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);display:block;margin-bottom:2px}
+  .who{font-family:"JetBrains Mono",monospace;font-size:11px;padding:3px 8px;border-radius:6px;white-space:nowrap}
+  .who.nahid{color:#9fd0ff;background:rgba(102,178,255,.10);border:1px solid rgba(102,178,255,.25)}
+  .who.diy{color:#c7b3ff;background:rgba(157,123,255,.10);border:1px solid rgba(157,123,255,.28)}
+  .who.hank{color:#8fe3b0;background:rgba(53,192,122,.10);border:1px solid rgba(53,192,122,.28)}
+  .who.check{color:#9fb0c2;background:var(--bg-2);border:1px solid var(--line)}
+  .who.dealer{color:#9fd0ff;background:rgba(102,178,255,.07);border:1px solid rgba(102,178,255,.22)}
+  .who.plan{color:var(--ink-dim);background:var(--bg-2);border:1px solid var(--line)}
+  .prio{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.08em;padding:3px 7px;border-radius:6px;text-transform:uppercase}
+  .prio.high{color:var(--alert);border:1px solid rgba(229,84,78,.4);background:rgba(229,84,78,.08)}
+  .prio.med{color:var(--warn);border:1px solid rgba(242,163,60,.35);background:rgba(242,163,60,.07)}
+  .prio.low{color:var(--ink-dim);border:1px solid var(--line);background:var(--bg-2)}
+  .caret{color:var(--ink-dim);font-size:12px;transition:transform .2s;flex-shrink:0}
+  .rec.open .caret{transform:rotate(90deg)}
+  .rec-body{max-height:0;overflow:hidden;transition:max-height .25s ease}
+  .rec.open .rec-body{max-height:520px}
+  .rec-body-inner{padding:0 16px 16px 40px;font-size:14px;color:var(--ink-mid)}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:10px}
+  .meta span{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink-dim)}
+  .meta b{color:var(--ink);font-weight:500}
+  .note{background:var(--bg-2);border:1px solid var(--line-soft);border-radius:9px;padding:11px 13px;line-height:1.55}
+  .markbtn{margin-top:12px;border:1px solid var(--line);background:var(--bg-2);color:var(--ink-mid);font-family:"Oswald",sans-serif;text-transform:uppercase;letter-spacing:.05em;font-size:12px;padding:8px 14px;border-radius:8px;cursor:pointer;transition:.15s}
+  .markbtn:hover,.rec.checked .markbtn{border-color:var(--ok);color:var(--ok)}
+
+  /* expense table */
+  .exp-total{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+  .exp-total .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 16px;min-width:130px}
+  .exp-total .box .n{font-family:"Oswald",sans-serif;font-size:24px;font-weight:600;color:var(--glow)}
+  .exp-total .box .l{font-size:11px;color:var(--ink-dim);letter-spacing:.04em;margin-top:3px}
+  table.exp{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.exp th{text-align:left;font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);padding:8px 10px;border-bottom:1px solid var(--line)}
+  table.exp td{padding:11px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  table.exp tr:hover td{background:var(--bg-2)}
+  td.amt{font-family:"JetBrains Mono",monospace;text-align:right;white-space:nowrap;font-weight:500}
+  td.date{font-family:"JetBrains Mono",monospace;color:var(--ink-mid);white-space:nowrap}
+  .pill{display:inline-block;font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:5px;border:1px solid var(--line)}
+  .pill.acq{color:var(--glow);border-color:rgba(102,178,255,.3)}
+  .pill.service{color:var(--ok);border-color:rgba(53,192,122,.3)}
+  .pill.repair{color:var(--warn);border-color:rgba(242,163,60,.3)}
+  .pill.tax{color:var(--mod);border-color:rgba(157,123,255,.3)}
+  .pill.mod{color:#c7b3ff;border-color:rgba(157,123,255,.3)}
+  .pill.inspect{color:var(--ink-dim)}
+  .exp-note{color:var(--ink-dim);font-size:12px;margin-top:3px}
+
+  /* timeline (carfax) */
+  .tl{position:relative;margin-left:8px;padding-left:22px;border-left:2px solid var(--line)}
+  .tl-item{position:relative;padding:0 0 18px 4px}
+  .tl-item::before{content:"";position:absolute;left:-29px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--bg-2);border:2px solid var(--ink-dim)}
+  .tl-item.major::before{background:var(--warn);border-color:var(--warn);box-shadow:0 0 8px rgba(242,163,60,.6)}
+  .tl-item.event::before{background:var(--alert);border-color:var(--alert)}
+  .tl-date{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--glow)}
+  .tl-mi{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--ink-dim);margin-left:8px}
+  .tl-prov{font-weight:600;font-size:14px;margin-top:2px}
+  .tl-work{color:var(--ink-mid);font-size:13.5px;margin-top:2px}
+  .owner-band{font-family:"Oswald",sans-serif;text-transform:uppercase;letter-spacing:.14em;font-size:12px;color:var(--ink-dim);background:var(--bg-2);border:1px solid var(--line-soft);border-radius:8px;padding:8px 12px;margin:20px 0 14px}
+
+  /* flags */
+  .flag{background:var(--panel);border:1px solid var(--line);border-left-width:3px;border-radius:12px;padding:15px 17px;margin-bottom:12px}
+  .flag.sev-high{border-left-color:var(--alert)} .flag.sev-med{border-left-color:var(--warn)} .flag.sev-info{border-left-color:var(--glow)} .flag.sev-good{border-left-color:var(--ok)}
+  .flag h4{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:10px}
+  .flag .sev{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:5px;flex-shrink:0}
+  .flag.sev-high .sev{color:var(--alert);border:1px solid rgba(229,84,78,.4)}
+  .flag.sev-med .sev{color:var(--warn);border:1px solid rgba(242,163,60,.4)}
+  .flag.sev-info .sev{color:var(--glow);border:1px solid rgba(102,178,255,.4)}
+  .flag.sev-good .sev{color:var(--ok);border:1px solid rgba(53,192,122,.4)}
+  .flag p{margin:0;color:var(--ink-mid);font-size:13.5px;line-height:1.55}
+  .flag.cleared{opacity:.4;filter:saturate(.35)}
+  .flag.cleared h4{text-decoration:line-through;text-decoration-color:var(--ink-dim)}
+  .flagbtn{margin-top:11px;font-family:"Oswald",sans-serif;text-transform:uppercase;letter-spacing:.1em;font-size:11px;background:var(--bg-2);color:var(--ink-dim);border:1px solid var(--line-soft);border-radius:6px;padding:5px 13px;cursor:pointer}
+  .flagbtn:hover{color:var(--ink);border-color:var(--glow)}
+  .flag-ctrl{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.06em;color:var(--ink-dim)}
+  .flag-ctrl-btns{display:flex;gap:8px;flex-wrap:wrap}
+  .flag-ctrl button{font-family:"Oswald",sans-serif;text-transform:uppercase;letter-spacing:.1em;font-size:11px;background:var(--bg-2);color:var(--ink-dim);border:1px solid var(--line-soft);border-radius:6px;padding:5px 13px;cursor:pointer}
+  .flag-ctrl button:hover{color:var(--ink);border-color:var(--glow)}
+
+  .empty{text-align:center;color:var(--ink-dim);padding:40px;font-family:"JetBrains Mono",monospace;font-size:13px}
+  footer{margin-top:36px;padding-top:18px;border-top:1px solid var(--line-soft);color:var(--ink-dim);font-size:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  footer a{color:var(--glow);cursor:pointer}
+  .legend{display:flex;gap:14px;flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:6px;font-family:"JetBrains Mono",monospace;font-size:11px}
+  .legend i{width:9px;height:9px;border-radius:50%}
+  @media (max-width:600px){.rec-head{flex-wrap:wrap}.who,.prio{order:3}.search{margin-left:0}table.exp th:nth-child(4),table.exp td:nth-child(4){display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="plate">
+    <span class="badge"><span class="dot"></span> Service Logbook &middot; Owner Maintained</span>
+    <h1>Viper <span class="sub">2013 VW Passat SE &middot; 2.5L 5-cyl (CBUA) &middot; Maroon</span></h1>
+    <div class="idgrid">
+      <div class="idcell"><div class="k">Owner</div><div class="v">Private</div></div>
+      <div class="idcell"><div class="k">Reg. State</div><div class="v">Norwalk, CT</div></div>
+      <div class="idcell"><div class="k">VIN</div><div class="v" style="font-size:12.5px">1VWBP7A3•••••••••</div></div>
+      <div class="idcell"><div class="k">Plate</div><div class="v">••••••• <span style="color:var(--ink-dim);font-size:11px">&middot; exp 20 Jul 28</span></div></div>
+      <div class="idcell"><div class="k">Build Date</div><div class="v">22 Mar 2013</div></div>
+      <div class="idcell"><div class="k">Ownership</div><div class="v">You are the 2nd owner</div></div>
+    </div>
+    <div class="odo">
+      <span class="label">Odometer (current)</span>
+      <div class="reading" id="odo"></div>
+      <span class="unit">mi &middot; as of Jul 2026</span>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat glow"><div class="n" id="stat-spent">$0</div><div class="l">Your total spend since Aug 2025</div></div>
+    <div class="stat ok"><div class="n" id="stat-done">0</div><div class="l">Jobs completed by you</div></div>
+    <div class="stat warn"><div class="n" id="stat-open">0</div><div class="l">Open / anticipated</div></div>
+    <div class="stat alert"><div class="n" id="stat-flags">0</div><div class="l">Action-needed flags</div></div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-view="maint">Maintenance</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="exp">Expenses<span class="badge-n" id="tabn-exp"></span></button>
+    <button class="tab" role="tab" aria-selected="false" data-view="hist">Full history<span class="badge-n" id="tabn-hist"></span></button>
+    <button class="tab" role="tab" aria-selected="false" data-view="flags">Flags<span class="badge-n" id="tabn-flags"></span></button>
+  </div>
+
+  <!-- MAINTENANCE VIEW -->
+  <section class="panel-view active" id="view-maint">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Filter by status">
+        <button data-status="all" aria-pressed="true">All</button>
+        <button data-status="done" aria-pressed="false">Done</button>
+        <button data-status="upcoming" aria-pressed="false">Upcoming</button>
+        <button data-status="watch" aria-pressed="false">Watch</button>
+      </div>
+      <div class="chips" id="cats" role="group" aria-label="Filter by system"></div>
+      <input class="search" id="search" type="search" placeholder="Search maintenance...">
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <!-- EXPENSES VIEW -->
+  <section class="panel-view" id="view-exp">
+    <div class="exp-total" id="expTotals"></div>
+    <div class="controls">
+      <div class="chips" id="expcats" role="group" aria-label="Filter expenses"></div>
+    </div>
+    <table class="exp">
+      <thead><tr><th>Date</th><th>Item</th><th>Where</th><th>Pay</th><th style="text-align:right">Amount</th></tr></thead>
+      <tbody id="expBody"></tbody>
+    </table>
+    <p class="exp-note" style="margin-top:14px">Every line now carries a real price: the document-verified shop, Advance Auto and Amazon spend, plus your confirmed purchase, registration, Norwalk taxes, Nahid labor, struts, CarPlay and DIY parts. A few exact dates (marked "confirm") are still approximate, but all prices are accounted for. The Bridgeport $391.84 tax was removed; it belonged to a different vehicle.</p>
+  </section>
+
+  <!-- HISTORY VIEW -->
+  <section class="panel-view" id="view-hist">
+    <p class="exp-note" style="margin-bottom:6px">From the Carfax report (as of 24 Jun 2025) plus dealer/shop records. This is prior-owner history; your own work since Aug 2025 lives in the Maintenance and Expenses tabs. Oldest first.</p>
+    <div id="histBody"></div>
+  </section>
+
+  <!-- FLAGS VIEW -->
+  <section class="panel-view" id="view-flags">
+    <p class="exp-note" style="margin-bottom:14px">Discrepancies and things worth reconciling across the Carfax, the invoices, and your own records.</p>
+    <div id="flagBody"></div>
+  </section>
+
+  <footer>
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i> Done</span>
+      <span><i style="background:var(--warn)"></i> Upcoming</span>
+      <span><i style="background:var(--mod)"></i> Watch</span>
+      <span><i style="background:var(--alert)"></i> Flag</span>
+    </div>
+    <div>Tap rows to expand &middot; <a id="reset">reset checkboxes</a></div>
+  </footer>
+</div>
+
+<script>
+const ODO_DISPLAY = "239555";
+
+/* ============ MAINTENANCE (your ownership) ============ */
+const RECORDS = [
+  { id:"struts", title:"Front struts replaced (both sides)", cat:"Suspension", status:"done", who:"nahid",
+    date:"~Jun 2026 (confirm)", miles:"~238,500", cost:300,
+    note:"Complete loaded strut assemblies, customer-supplied ($130 for the pair), installed by Nahid (mobile mechanic). The $300 covered the whole Nahid labor visit (struts, sway bar links, e-brake cable, brake pipe). Alignment was NOT included and is still open." },
+  { id:"endlinks", title:"Front sway bar end links replaced", cat:"Suspension", status:"done", who:"nahid",
+    date:"same visit", miles:"~238,500", cost:0, note:"Done during the strut job. Included in the $300 visit." },
+  { id:"ebrake", title:"Parking / e-brake cable adjusted", cat:"Brakes", status:"done", who:"nahid",
+    date:"same visit", miles:"~238,500", cost:0, note:"Cable and spring tightened during the strut visit. Included in the $300." },
+  { id:"brakepipe", title:"Brake pipe / hose near engine replaced", cat:"Brakes", status:"done", who:"nahid",
+    date:"same visit", miles:"~238,500", cost:50, note:"Line from engine toward body was cracked and leaking. Extra $50, part of the $300 total." },
+  { id:"headlights", title:"Headlights: LED bulbs + lens restoration", cat:"Electrical", status:"done", who:"diy",
+    date:"confirm", miles:"confirm", cost:90,
+    note:"Both done: LED headlight bulbs fitted (owner-confirmed $90), and the lenses cleared with the CERAKOTE ceramic kit (logged separately under Body)." },
+  { id:"cabin", title:"Cabin / interior lights converted to LED", cat:"Electrical", status:"done", who:"diy",
+    date:"~Sep 2025", miles:"confirm", cost:4.99, note:"Ziciner 24-piece interior LED bulb kit (Amazon, $4.99)." },
+  { id:"carplay", title:"Apple CarPlay head unit + reverse camera", cat:"Electrical", status:"done", who:"diy",
+    date:"Oct 2025", miles:"~229,000", cost:200,
+    note:"Old stereo was dead because the harness from the fuse board to the unit is bad. New Apple CarPlay unit installed with the 12V switched input bypassed to get power; reverse camera wired in. KEY NOTE for a buyer or mechanic: the head-unit power feed is a bypass, not the factory harness." },
+  { id:"valance", title:"Front air valance / lower deflector replaced", cat:"Body", status:"done", who:"diy",
+    date:"confirm", miles:"confirm", cost:90,
+    note:"Front bumper lower air deflector, OEM 561805903A9B9, owner-installed (owner-confirmed $90). Separate from the underbody splash pan the prior owner had replaced at Hank May's (8 Jul 2024)." },
+  { id:"throttle", title:"Throttle body / valve cleaned", cat:"Engine", status:"done", who:"diy",
+    date:"~3 Jul 2026 (last Fri)", miles:"confirm", cost:10,
+    note:"Electronic drive-by-wire throttle; cleaner owner-confirmed $10. IMPORTANT: after cleaning, an idle relearn or VCDS adaptation should be run." },
+  { id:"pads", title:"Vibration / damping pads, front wheel wells", cat:"Body", status:"done", who:"diy",
+    date:"confirm", miles:"confirm", cost:36, note:"Sound-deadening pads fitted in the front wheel wells (owner-confirmed $36)." },
+  { id:"dashcam", title:"Dash cam installed", cat:"Electrical", status:"done", who:"diy",
+    date:"6 Oct 2025", miles:"confirm", cost:31.88, note:"VEEMENT 2.5K dash cam (Amazon/Woot, $31.88 incl. tax)." },
+  { id:"wipers", title:"Wiper blades replaced", cat:"Body", status:"done", who:"diy",
+    date:"~Aug 2025", miles:"confirm", cost:5.09, note:"4-piece frameless windshield wiper set (Amazon, $5.09)." },
+  { id:"hlresto", title:"Headlight lens restoration (CERAKOTE)", cat:"Body", status:"done", who:"diy",
+    date:"~Aug 2025", miles:"confirm", cost:17.95, note:"CERAKOTE Ceramic Headlight Restoration kit (Amazon, $17.95), applied to clear the hazed lenses. Paired with the LED bulb swap." },
+  { id:"mirror", title:"Driver-side mirror glass replaced (LH)", cat:"Body", status:"done", who:"diy",
+    date:"29 Sep 2025", miles:"confirm", cost:11.61, note:"Left driver-side mirror glass (Amazon/AngyMeck, $11.61), fitted by you." },
+  { id:"fueltreat", title:"Fuel system treatment (Lucas, recurring)", cat:"Engine", status:"done", who:"diy",
+    date:"Sep 2025 to May 2026", miles:"recurring", cost:null, note:"Lucas Fuel Treatment added periodically: 2 bottles 27 Sep 2025, 1 bottle 16 Jan 2026, 2 bottles 10 May 2026. Costs sit inside those Advance Auto order totals in Expenses." },
+  { id:"oil", title:"Oil + filter change (recurring)", cat:"Engine", status:"done", who:"hank",
+    date:"30 May 2026 (latest)", miles:"237,898", cost:101.66,
+    note:"Three oil changes on record under you: Hank May's 25 Sep 2025 ($193.07 visit, incl. balancing and air-filter install), Valvoline Brookline MA 14 Mar 2026 ($146.63, 5W-40 Euro synthetic), and Hank May's 30 May 2026 ($101.66, 5W-30). See Flags: the two shops used different oil specs, and the Valvoline one is filed under the prior owner's name." },
+  { id:"tires", title:"Tire service, balancing + inspections", cat:"Suspension", status:"done", who:"hank",
+    date:"Aug to Oct 2025", miles:"226k to 229k", cost:22.12,
+    note:"Hank May's: tire rotation 12 Aug 2025 ($22.12), 4-wheel balance 25 Sep 2025 (all wheels were out of balance), and a multi-point inspection 28 Oct 2025. The Oct inspection recommended a new battery ($350.69) which you declined, see Flags." },
+  { id:"airfilter", title:"Engine air filter replaced", cat:"Engine", status:"done", who:"hank",
+    date:"25 Sep 2025", miles:"227,402", cost:16.44,
+    note:"FRAM Extra Guard CA10085 (bought on Amazon, $16.44), installed by Hank May's for $15 labor. This is the engine air filter, which settles the earlier engine-vs-cabin question." },
+  { id:"serp", title:"Serpentine belt inspection", cat:"Engine", status:"done", who:"check",
+    date:"confirm", miles:"confirm", cost:0, note:"Inspected, belt good with no cracking. Tensioner area has surface rust only." },
+  { id:"coolant", title:"Coolant level + condition check", cat:"Engine", status:"done", who:"check",
+    date:"confirm", miles:"confirm", cost:0, note:"Checked, level and condition good. Prior owner had a full coolant flush at Valvoline on 6 Jun 2023 (196,014 mi). Use G13 spec if topping up." },
+  { id:"splash", title:"Underbody splash guard", cat:"Body", status:"done", who:"check",
+    date:"confirm", miles:"confirm", cost:0, note:"Inspected, okay, no replacement needed. Prior owner had the underbody splash pan replaced and reattached at Hank May's on 8 Jul 2024." },
+
+  { id:"align", title:"4-wheel alignment", cat:"Suspension", status:"upcoming", prio:"high", who:"plan", cost:120,
+    note:"Most time-sensitive item. Struts bolt to the steering knuckle, so replacing them shifts camber and toe; skipping alignment can cup the newish Kelly tires within a few thousand miles. Book within the next week or two. Needs a shop with a rack, roughly $100 to $150. Not DIY." },
+  { id:"oilnext", title:"Next oil change (~244,000 mi)", cat:"Engine", status:"upcoming", prio:"med", who:"plan", cost:70,
+    note:"Last change 30 May 2026 at 237,898 mi. At ~1,300 mi/month a 5,000-mile interval lands around 244,000 mi (roughly Nov 2026). Use a VW 502.00 full synthetic (0W-40 or 5W-40). Check the oil level monthly at this mileage; frequent changes are the best protection for the timing chain. DIY ~$45 to $70, shop ~$100 to $150. One more should carry you to sale." },
+  { id:"battery", title:"Battery replaced (DieHard Silver)", cat:"Electrical", status:"done", who:"diy", cost:191.42,
+    date:"12 Nov 2025", miles:"~229,500",
+    note:"DieHard Silver battery (part 48H61) from Advance Auto Parts: $196.74 less a $5.32 core credit, net $191.42, 2-year warranty. Self-installed after declining Hank May's $350.69 quote on 28 Oct 2025." },
+  { id:"plugs", title:"Spark plugs (5x, Bosch FR7HE02)", cat:"Engine", status:"upcoming", prio:"med", who:"plan", cost:40,
+    note:"Overdue on VW's 40,000-mile interval: last tune-up was 29 Sep 2023 at 201,777 mi (~37,800 mi ago). Correct plug is Bosch FR7HE02 (VW 101905601F), gap 0.043 in. Easy DIY: pull the 5 coil packs, use a 5/8 in plug socket, about an hour. A set of 5 runs $30 to $50. Leave the coils alone unless a misfire code appears." },
+  { id:"pcv", title:"PCV valve: monitor only", cat:"Engine", status:"watch", prio:"low", who:"plan", cost:null,
+    note:"On the 2.5 the PCV is built into the valve cover. A torn diaphragm causes rough idle and a lean code (P0171/P2279). Do NOT replace preemptively before sale; act only if you get a lean or rough-idle code. The diaphragm-only fix is cheaper than the full valve cover (~$250 to $350 at a shop)." },
+  { id:"mapclean", title:"MAP sensor cleaning: optional", cat:"Engine", status:"watch", prio:"low", who:"plan", cost:null,
+    note:"Cheap, easy DIY with sensor-safe cleaner. Do it opportunistically only if you get a related code or hesitation; not necessary otherwise." },
+  { id:"cabinfilter", title:"Cabin air filter replaced", cat:"Engine", status:"done", who:"diy", cost:8.99,
+    date:"~Sep 2025", miles:"confirm",
+    note:"CARORY activated-carbon cabin filter (Amazon, $8.99), fitted by you." },
+
+  { id:"recall", title:"Takata driver airbag recall (completed)", cat:"Safety", status:"done", who:"dealer", cost:0,
+    date:"14 Oct 2025", miles:"~228,525",
+    note:"NHTSA #24V834, VW recall #69E6. The free remedy was performed at Prestige VW, Stamford, on the 14 Oct 2025 visit (this is what the $0.00 invoice was for). Recall closed." },
+  { id:"calipers", title:"Brakes: monitor (front + rear)", cat:"Brakes", status:"watch", prio:"low", who:"plan", cost:null,
+    note:"Rear calipers, pads and rotors were replaced by the prior owner on 29 Sep 2023 (201,777 mi), so they are relatively recent. Front pad/rotor age is not documented. Have the fronts eyeballed for free at the alignment visit; pads usually last 30,000 to 70,000 mi. Replace only if near the wear indicator or noisy. Front pads DIY ~$40 to $80." },
+  { id:"chain", title:"Timing chain tensioner: monitor", cat:"Engine", status:"watch", prio:"med", who:"plan", cost:null,
+    note:"Your monitor-only decision is correct. On the 2.5 a brief cold-start rattle is usually the hydraulic chain tensioner re-pressurizing and typically lasts 1 to 3 seconds. Low urgency if it stays short and fades. Escalate ONLY if it lengthens, happens on most starts, throws a cam/crank code (P0016/P0011), or the engine runs rough. A full chain job is $1,500 to $2,500 and is not justified before sale. Keep fresh full synthetic in it." },
+  { id:"trans", title:"Transmission fluid: leave alone", cat:"Engine", status:"watch", prio:"low", who:"plan", cost:null,
+    note:"At ~238k with no fluid-change history, a change can trigger slipping. It shifts fine, so leave it. Deliberate decision." },
+  { id:"rust", title:"Fuel rail / hard-line surface rust: note only", cat:"Engine", status:"watch", prio:"low", who:"plan", cost:null,
+    note:"Cosmetic salt-belt surface rust on brackets, not the pressurized portion. Note for a buyer's inspection; no action." },
+  { id:"tires", title:"Tires: monitor tread", cat:"Tires", status:"watch", prio:"low", who:"plan", cost:null,
+    note:"Prior owner fitted 4 new Kelly 215/55R17 on 14 Aug 2024 at 210,132 mi. That is ~29,400 mi on them now; realistic budget-tire life is 40,000 to 50,000 mi, so expect them worn but legal by sale (~45,000 mi). The fresh alignment protects the remaining tread. Check depth and pressures now; no purchase unless one is damaged." },
+  { id:"waterpump", title:"Water pump / thermostat / hoses: monitor", cat:"Engine", status:"watch", prio:"low", who:"plan", cost:null,
+    note:"Coolant was flushed by the prior owner Jun 2023 and checks good. The water pump is belt-driven at the front (not a timing job on this gas 2.5). Watch monthly for any puddle, sweet smell, or temperature climb, and check hoses for softness. Do not preempt. If the pump leaks, a mobile mechanic is far cheaper than the ~$900 to $1,120 shop estimate (OEM pump 07K121011B is only ~$80 to $166)." },
+  { id:"coils", title:"Ignition coils: replace only on misfire", cat:"Engine", status:"watch", prio:"low", who:"plan", cost:null,
+    note:"No fixed interval; replace only on a misfire code (P0300 to P0305), not preemptively. Keeping one spare coil in the trunk is a cheap hedge against being stranded." },
+  { id:"emissions", title:"CT emissions + registration", cat:"Legal", status:"watch", prio:"low", who:"plan", cost:20,
+    note:"Confirmed from your registration: emissions PASSED on 9 Aug 2025 at New Canaan Ave Service, Norwalk ($20), so the next test is due 25 Jun 2027 (biennial). Plate ••••••• is valid to 20 Jul 2028, with no lien. No action until 2027; if you sell before then, nothing is owed. Unpaid Norwalk motor-vehicle tax would block any renewal." }
+];
+
+/* ============ EXPENSES (your ownership, Aug 2025+) ============ */
+const EXPENSES = [
+  { d:"~Jul 2025", sort:"2025-07-15", item:"Vehicle purchase", where:"Private sale", cat:"acq", amt:2000, pay:"", note:"Owner-confirmed $2,000. Registered 21 Jul 2025 at 225,784 mi, so purchased around mid-July 2025." },
+  { d:"21 Jul 2025", sort:"2025-07-21", item:"CT registration (new)", where:"Mobile Registration Service of CT", cat:"acq", amt:450.45, pay:"", note:"Registered 21 Jul 2025 at 225,784 mi. DMV fees $206.50 (registration $120, title $25, safety plate $5, greenhouse gas $7.50, admin $10, clean air $15, Passport to Parks $24); the balance of your $450.45 was the mobile service OLRS fee ($16.95) and concierge/issuance charges. Plate ••••••• (Passenger), valid to 20 Jul 2028. No lien." },
+  { d:"9 Aug 2025", sort:"2025-08-09", item:"CT emissions test (passed)", where:"New Canaan Ave Service, Norwalk", cat:"inspect", amt:20, pay:"", note:"226,043 mi. OBD emissions test PASSED. Next due 25 Jun 2027 (biennial)." },
+  { d:"12 Aug 2025", sort:"2025-08-12", item:"Tire rotation", where:"Hank May's, Norwalk", cat:"service", amt:22.12, pay:"MasterCard", note:"226,074 mi. Invoice INV175932." },
+  { d:"25 Sep 2025", sort:"2025-09-25", item:"Oil change + air filter install + 4-wheel balance", where:"Hank May's, Norwalk", cat:"service", amt:193.07, pay:"Amex", note:"227,402 mi. Oil 5W-30 ($89.99), install customer air filter ($15), balance x4 ($60), extra oil, disposal. Invoice INV177729." },
+  { d:"14 Oct 2025", sort:"2025-10-14", item:"Takata airbag recall remedy", where:"Prestige VW, Stamford", cat:"service", amt:0, pay:"warranty", note:"~228,525 mi. Free safety-recall remedy (NHTSA 24V834). Invoice shows $0.00." },
+  { d:"Oct 2025", sort:"2025-10-20", item:"Apple CarPlay unit + reverse camera (parts)", where:"DIY", cat:"mod", amt:200, pay:"", note:"Owner-confirmed $200." },
+  { d:"28 Oct 2025", sort:"2025-10-28", item:"Multi-point inspection (battery declined)", where:"Hank May's, Norwalk", cat:"inspect", amt:0, pay:"", note:"229,157 mi. Recommended battery R&R $350.69, declined (battery later self-replaced). Invoice INV179176." },
+  { d:"12 Nov 2025", sort:"2025-11-12a", item:"DieHard Silver battery (48H61)", where:"Advance Auto Parts", cat:"repair", amt:196.74, pay:"", note:"~229,500 mi. Order 9498. Self-installed after declining Hank May's $350.69 quote. 2-year warranty." },
+  { d:"12 Nov 2025", sort:"2025-11-12b", item:"Battery core credit", where:"Advance Auto Parts", cat:"repair", amt:-5.32, pay:"", note:"Order 3791. Credit for returning the old battery core. Net battery cost $191.42." },
+  { d:"12 Nov 2025", sort:"2025-11-12c", item:"WD-40 (8 oz)", where:"Advance Auto Parts", cat:"service", amt:9.78, pay:"", note:"Order 3792." },
+  { d:"FY2025", sort:"2025-08-14", item:"Norwalk CT motor vehicle tax (FY25)", where:"City of Norwalk", cat:"tax", amt:36, pay:"", note:"Viper's Norwalk motor-vehicle tax, fiscal year 2025. Owner-confirmed $36." },
+  { d:"FY2026", sort:"2026-01-14", item:"Norwalk CT motor vehicle tax (FY26)", where:"City of Norwalk", cat:"tax", amt:135, pay:"", note:"Viper's Norwalk motor-vehicle tax, fiscal year 2026. Owner-confirmed $135. The old $391.84 Bridgeport bill was a different vehicle and was removed." },
+  { d:"14 Mar 2026", sort:"2026-03-14", item:"Oil change (5W-40 Euro synthetic)", where:"Valvoline, Brookline MA", cat:"service", amt:146.63, pay:"Amex", note:"233,545 mi. Filed under prior owner's Valvoline profile (see Flags). Invoice 248236." },
+  { d:"30 May 2026", sort:"2026-05-30", item:"Oil change (5W-30) + cold-start noise check", where:"Hank May's, Norwalk", cat:"service", amt:101.66, pay:"Amex", note:"237,898 mi. Invoice INV188100." },
+  { d:"~Jun 2026", sort:"2026-06-15", item:"Struts + sway bar links + e-brake cable + brake pipe (labor)", where:"Nahid (mobile)", cat:"repair", amt:300, pay:"", note:"~238,500 mi. Owner-confirmed $300 labor bundle (struts, sway-bar links, e-brake cable, brake pipe). Exact date to confirm." },
+  { d:"~Jun 2026", sort:"2026-06-16", item:"Front strut assemblies (parts)", where:"DIY supplied", cat:"repair", amt:130, pay:"", note:"Owner-confirmed $130 for the pair of loaded assemblies, installed by Nahid." },
+  { d:"confirm", sort:"2026-06-17a", item:"LED headlight bulbs", where:"DIY", cat:"mod", amt:90, pay:"", note:"Owner-confirmed $90. Install date to confirm." },
+  { d:"confirm", sort:"2026-06-17b", item:"Front air valance / lower deflector (OEM 561805903A9B9)", where:"DIY", cat:"mod", amt:90, pay:"", note:"Owner-confirmed $90. Install date to confirm." },
+  { d:"~Jul 2026", sort:"2026-07-01", item:"Throttle body cleaner", where:"DIY", cat:"service", amt:10, pay:"", note:"Owner-confirmed $10. Throttle cleaned ~3 Jul 2026." },
+  { d:"confirm", sort:"2026-06-17c", item:"Vibration / damping pads (wheel wells)", where:"DIY", cat:"mod", amt:36, pay:"", note:"Owner-confirmed $36. Install date to confirm." },
+
+  { d:"22 Jul 2025", sort:"2025-07-22", item:"Bulbs, air fresheners, steering-wheel cover", where:"Advance Auto Parts", cat:"mod", amt:34.01, pay:"", note:"Order 8548: 2825 mini bulbs, Little Trees Black Ice 3pk + Rose Thorn, tan steering-wheel cover." },
+  { d:"2025 (est.)", sort:"2025-08-05", item:"CERAKOTE ceramic headlight restoration kit", where:"Amazon (CERAKOTE)", cat:"mod", amt:17.95, pay:"Amex 1005", note:"Return window closed 30 Aug 2025." },
+  { d:"2025 (est.)", sort:"2025-08-06", item:"Frameless wiper blades (4 pc)", where:"Amazon (US-LHDOS)", cat:"service", amt:5.09, pay:"Amex 1005", note:"Return window closed 28 Aug 2025." },
+  { d:"2025 (est.)", sort:"2025-08-07", item:"Cabin air filter (CARORY carbon)", where:"Amazon (Carory)", cat:"service", amt:8.99, pay:"Amex 1005", note:"Return window closed 8 Sep 2025. Fitted by you." },
+  { d:"2025 (est.)", sort:"2025-08-08", item:"Interior LED bulb kit (Ziciner 24 pc)", where:"Amazon (Ziciner)", cat:"mod", amt:4.99, pay:"Amex 1005", note:"Return window closed 12 Sep 2025." },
+  { d:"2025 (est.)", sort:"2025-08-09", item:"Engine air filter (FRAM CA10085)", where:"Amazon", cat:"service", amt:16.44, pay:"Amex 1005", note:"Installed at Hank May's 25 Sep 2025. Return window closed 12 Sep 2025." },
+  { d:"2025 (est.)", sort:"2025-08-10", item:"66W USB car charger (Turcee)", where:"Amazon (Turcee)", cat:"mod", amt:5.58, pay:"Amex 1005", note:"Return window closed 12 Sep 2025." },
+  { d:"2025 (est.)", sort:"2025-09-20", item:"LED dynamic turn-signal lights", where:"Amazon (YUANTU)", cat:"mod", amt:0, pay:"Amex 1005", note:"$25.99, RETURNED and refunded. Logged at $0 so it does not count toward spend." },
+  { d:"27 Sep 2025", sort:"2025-09-27", item:"Bulb + 2x fuel treatment", where:"Advance Auto Parts", cat:"service", amt:21.76, pay:"", note:"Order 5395: Sylvania 7506 bulb, 2x Lucas Fuel Treatment." },
+  { d:"29 Sep 2025", sort:"2025-09-29", item:"Driver-side mirror glass (LH)", where:"Amazon (AngyMeck)", cat:"service", amt:11.61, pay:"Amex 1005", note:"$11.49 less $0.57 coupon + tax. Kept and fitted." },
+  { d:"6 Oct 2025", sort:"2025-10-06", item:"VEEMENT 2.5K dash cam", where:"Amazon (Woot)", cat:"mod", amt:31.88, pay:"Amex 1005", note:"$29.98 + $1.90 tax. Order 112-9601194-5108264." },
+  { d:"16 Jan 2026", sort:"2026-01-16", item:"Fuel treatment + WD-40 (12 oz)", where:"Advance Auto Parts", cat:"service", amt:16.98, pay:"", note:"Order 2111." },
+  { d:"10 May 2026", sort:"2026-05-10", item:"Fuel treatment (2x, in-store)", where:"Advance Auto Parts", cat:"service", amt:10.49, pay:"", note:"Order 6703." }
+];
+
+/* ============ CARFAX / PRIOR-OWNER HISTORY ============ */
+const HISTORY = [
+  { owner:"Prior owner - leased new (NY, 2013 to 2017)" },
+  { d:"26 Apr 2013", mi:"6", prov:"Danbury VW (CT)", work:"Pre-delivery inspection" },
+  { d:"16 Jul 2013", mi:"2,595", prov:"NY Inspection Station", work:"Passed safety + emissions" },
+  { d:"29 Jul 2013", mi:"3,910", prov:"Danbury VW (CT)", work:"Vehicle serviced" },
+  { d:"14 Oct 2013", mi:"12,062", prov:"Danbury VW (CT)", work:"10,000 mile service", major:1 },
+  { d:"25 Jan 2014", mi:"20,104", prov:"Danbury VW (CT)", work:"20,000 mile service", major:1 },
+  { d:"~2014", mi:"~30,000", prov:"Danbury VW (CT)", work:"30,000 mile service, brake fluid flushed, fuse replaced", major:1 },
+  { d:"22 Jul 2014", mi:"34,114", prov:"Danbury VW (CT)", work:"Drivability / performance check" },
+  { d:"31 Jul 2014", mi:"~35,000", prov:"Danbury VW (CT)", work:"Front brake caliper(s) replaced", major:1 },
+  { d:"22 Dec 2014", mi:"47,208", prov:"Danbury VW (CT)", work:"Oil + filter changed" },
+  { d:"22 Apr 2015", mi:"", prov:"Damage report", work:"Accident reported, minor, airbags did not deploy", event:1 },
+  { d:"30 May 2015", mi:"57,536", prov:"Danbury VW (CT)", work:"Oil + filter changed" },
+  { d:"10 Jun 2016", mi:"77,257", prov:"Valvoline, Stamford CT", work:"Oil + filter changed" },
+  { d:"30 Jul 2016", mi:"89,468", prov:"Valvoline, Stamford CT", work:"Oil + filter changed" },
+  { d:"7 Dec 2016", mi:"99,338", prov:"Valvoline, Stamford CT", work:"Oil + filter changed, light bulb replaced" },
+  { owner:"Prior owner - lease buyout (NY then Norwalk CT, 2017 to 2025)" },
+  { d:"13 Feb 2017", mi:"104,158", prov:"Valvoline, Stamford CT", work:"Oil + filter changed" },
+  { d:"~mid 2017", mi:"~110,000", prov:"Monro, Danbury CT", work:"Big service: 4-wheel alignment, brakes serviced, oil, oxygen sensor replaced, tires replaced/balanced/rotated, battery check", major:1 },
+  { d:"9 Jul 2017", mi:"114,696", prov:"Monro, Danbury CT", work:"Brakes serviced, oil + filter, tires rotated, battery check" },
+  { d:"8 Aug 2017", mi:"118,060", prov:"CT Inspection Station", work:"Passed emissions" },
+  { d:"10 Sep 2017", mi:"120,310", prov:"Monro, Norwalk CT", work:"Oil + filter, battery check" },
+  { d:"23 Sep 2017", mi:"121,233", prov:"Langway VW, Manchester VT", work:"Cigarette lighter repaired" },
+  { d:"26 Nov 2017", mi:"126,114", prov:"Monro, Norwalk CT", work:"Oil + filter, battery check" },
+  { d:"2018", mi:"132,756", prov:"Prestige VW, Stamford CT", work:"Vehicle serviced" },
+  { d:"12 Jul 2018", mi:"140,151", prov:"Prestige VW, Stamford CT", work:"10,000 mile service, cabin air filter replaced, oil + filter, tires rotated", major:1 },
+  { d:"4 Aug 2018", mi:"141,829", prov:"Monro, Danbury CT", work:"4-wheel alignment, oxygen sensor replaced, tire mounted", major:1 },
+  { d:"4 Jan 2019", mi:"151,157", prov:"Monro, Norwalk CT", work:"Maintenance inspection, tires rotated" },
+  { d:"19 Jul 2019", mi:"160,404", prov:"Valvoline, Norwalk CT", work:"Oil + filter, drain plug gasket" },
+  { d:"7 Dec 2019", mi:"165,797", prov:"Valvoline, Norwalk CT", work:"Oil + filter changed" },
+  { d:"12 May 2020", mi:"170,213", prov:"Valvoline, Norwalk CT", work:"Oil + filter, drain plug gasket" },
+  { d:"9 Jul 2020", mi:"172,415", prov:"Valvoline, Norwalk CT", work:"Oil + filter, drain plug gasket" },
+  { d:"12 Aug 2020", mi:"", prov:"Damage report", work:"Damage reported, minor", event:1 },
+  { d:"8 Jul 2021", mi:"183,034", prov:"Valvoline, Norwalk CT", work:"Oil + filter, drain plug gasket" },
+  { d:"24 Mar 2022", mi:"185,389", prov:"Prestige VW, Stamford CT", work:"Maintenance inspection, door latch replaced" },
+  { d:"21 Nov 2022", mi:"191,507", prov:"Hank May's, Norwalk CT", work:"Tire repair (nail), balance, valve stems; noted rear brakes low" },
+  { d:"9 Dec 2022", mi:"192,050", prov:"Valvoline, Norwalk CT", work:"Oil + filter, drain plug gasket" },
+  { d:"22 Dec 2022", mi:"192,408", prov:"Scott VW, East Providence RI", work:"Maintenance inspection" },
+  { d:"6 Jun 2023", mi:"196,014", prov:"Valvoline, Norwalk CT", work:"Coolant flushed/changed, oil + filter", major:1 },
+  { d:"28 Jul 2023", mi:"199,854", prov:"Valvoline, Norwalk CT", work:"A/C recharge + service, oil + filter" },
+  { d:"29 Sep 2023", mi:"201,777", prov:"Hank May's, Norwalk CT", work:"MAJOR: rear brake calipers + pads + rotors replaced, front lower control arms replaced, 4-wheel alignment, tune-up, brakes serviced", major:1 },
+  { d:"19 Dec 2023", mi:"202,534", prov:"Hank May's, Norwalk CT", work:"Headlight bulb + turn-signal bulb replaced, lights checked" },
+  { d:"1 May 2024", mi:"204,912", prov:"Valvoline, Cambridge MA", work:"Oil + filter, headlight bulb replaced" },
+  { d:"25 Jun 2024", mi:"209,370", prov:"Hank May's, Norwalk CT", work:"Emissions inspection performed (passed)" },
+  { d:"8 Jul 2024", mi:"209,888", prov:"Hank May's, Norwalk CT", work:"Underbody splash pan replaced + reattached", major:1 },
+  { d:"14 Aug 2024", mi:"210,132", prov:"Hank May's, Norwalk CT", work:"4 new tires (Kelly 215/55R17), balance, alignment check", major:1 },
+  { d:"21 Oct 2024", mi:"212,171", prov:"Hank May's, Norwalk CT", work:"Exterior light bulb replaced, balance" },
+  { d:"6 Nov 2024", mi:"212,675", prov:"Valvoline, Norwalk CT", work:"Oil + filter changed" },
+  { d:"16 Nov 2024", mi:"213,040", prov:"Hank May's, Norwalk CT", work:"Tire check, balance" },
+  { d:"10 Dec 2024", mi:"", prov:"Volkswagen", work:"Takata driver airbag recall issued (NHTSA 24V834)", event:1 },
+  { d:"2 Apr 2025", mi:"220,143", prov:"Valvoline, Norwalk CT", work:"Oil + filter changed (last record on Carfax)" },
+  { owner:"You - 2nd owner (Norwalk CT, Jul 2025 to present)" },
+  { d:"~Jul 2025", mi:"~225,700", prov:"You (owner), Norwalk CT", work:"Purchased the car, second-hand. This sale is after the Carfax report date of 24 Jun 2025, so it is not on the Carfax timeline.", major:1 },
+  { d:"21 Jul 2025", mi:"225,784", prov:"CT DMV via Mobile Registration Service", work:"New registration in your name. Plate ••••••• (Passenger), valid to 20 Jul 2028. No lien reported.", major:1 },
+  { d:"9 Aug 2025", mi:"226,043", prov:"New Canaan Ave Service, Norwalk CT", work:"CT emissions test PASSED. New due date 25 Jun 2027." }
+];
+
+/* ============ DISCREPANCIES / FLAGS ============ */
+const FLAGS = [
+  { sev:"good", t:"Registration confirmed, no lien", p:"Your CT registration (issued 21 Jul 2025 at 225,784 mi via Mobile Registration Service of CT) confirms plate •••••••, Passenger class, valid to 20 Jul 2028, titled in your name with NO lien, so the car is owned outright. DMV fees were $206.50; the balance of your $450.45 was the mobile service concierge and issuance charge. Emissions passed on 9 Aug 2025 and is not due again until 25 Jun 2027." },
+  { sev:"good", t:"You are the 2nd owner (car is second-hand)", p:"Carfax lists 2 previous owners, but the 2013 to 2017 entry is a personal lease and the 01/24/2017 entry is logged as a new owner WITH a loan or lien reported. That is the classic lease-buyout: the same driver financed the car to buy it out at lease end, which Carfax counts as a second owner. So there is effectively one prior owner, which makes you the 2nd owner and the car second-hand, a plus for resale. Your purchase (~Aug 2025) falls after the Carfax cutoff of 24 Jun 2025, so the change of ownership to you is not on the Carfax timeline." },
+  { sev:"med", t:"Bridgeport tax removed (different vehicle)", p:"The $391.84 Bridgeport CT motor vehicle tax paid 13 Jan 2026 was for a different vehicle (Ainsley), not Viper, so it has been removed from the expense log and total. Viper's own Norwalk motor-vehicle taxes are now logged: FY25 $36 and FY26 $135." },
+  { sev:"good", t:"Spend total now complete", p:"Every item carries a confirmed price. The $4,347.90 total covers the $2,000 purchase, $450.45 registration, $20 emissions test, $171 Norwalk taxes (FY25 $36 + FY26 $135), $300 Nahid labor, $130 struts, $200 CarPlay and the DIY parts, on top of the document-verified shop and retail spend. A few exact dates remain approximate." },
+  { sev:"info", t:"Some Amazon order dates are estimates", p:"Only the driver-side mirror glass (29 Sep 2025) and the dash cam (6 Oct 2025) have firm order dates. The other Amazon parts are marked 2025 (est.), derived from return windows rather than order confirmations. The amounts are verified from the screenshots; only the exact dates are approximate." },
+  { sev:"good", t:"Takata airbag recall completed", p:"NHTSA #24V834 (VW #69E6). The free remedy was performed at Prestige VW, Stamford, on the 14 Oct 2025 visit. This recall is closed." },
+  { sev:"good", t:"Battery resolved (self-replaced)", p:"You declined Hank May's $350.69 quote on 28 Oct 2025 and fitted a DieHard Silver battery (48H61) from Advance Auto Parts on 12 Nov 2025: $196.74 less a $5.32 core credit, net $191.42, 2-year warranty." },
+  { sev:"info", t:"Some Amazon parts were returned", p:"Your Amazon history shows returns/refunds for the LED dynamic turn-signal lights ($25.99) and, by the thumbnails, a head unit and a set of batteries. These are logged at $0 or left out so they do not inflate the spend total. The driver-side mirror glass was kept and fitted; a different mirror was the return." },
+  { sev:"med", t:"Valvoline invoice under the previous owner", p:"The 14 Mar 2026 Valvoline oil change (Brookline MA, 233,545 mi, $146.63) is filed under the prior owner (their name and old out of state plate) even though the VIN matches this car and it was paid by the current owner. Valvoline kept the old profile tied to the VIN. It is your service; just know the paperwork shows the wrong name and plate." },
+  { sev:"med", t:"Two different oil specs between shops", p:"Valvoline used 5W-40 European Full Synthetic (the correct VW 502.00-type spec for the 2.5L). Hank May's used 5W-30 GF-5/SN full synthetic (a lighter, non-Euro spec) on both 25 Sep 2025 and 30 May 2026. Not harmful, but the 5W-40 Euro is the better match. Pick one spec going forward." },
+  { sev:"info", t:"Rear brakes are NOT aging originals", p:"Earlier notes treated the rear brakes as old. In fact the rear calipers, pads and rotors were all replaced at Hank May's on 29 Sep 2023 (201,777 mi), with a tune-up and 4-wheel alignment. They are relatively recent units." },
+  { sev:"info", t:"Front lower control arms replaced 2023", p:"Same 29 Sep 2023 visit replaced both front lower control arms (about $887 in parts). Good suspension history to know alongside the recent strut job." },
+  { sev:"good", t:"Air filter question resolved", p:"The 25 Sep 2025 customer-supplied filter was the engine air filter (FRAM CA10085, bought on Amazon). You also bought a CARORY cabin filter separately, so both are accounted for." },
+  { sev:"good", t:"Prestige VW visit confirmed", p:"The $0.00 Prestige VW visit on 14 Oct 2025 was the Takata airbag recall remedy, done free under warranty. No longer an open question." },
+  { sev:"info", t:"Name, address and plate typos on invoices", p:"Some shop invoices carry minor spelling variants of the owner name, a slightly wrong street address, and one mistyped plate. One shop also keeps a separate profile for the prior owner. Cosmetic only, but worth cleaning up for consistent records." },
+  { sev:"info", t:"Your recent work is not on Carfax", p:"The Carfax was pulled 24 Jun 2025 and ends at 220,143 mi (2 Apr 2025). None of your Aug 2025 onward work (Hank May's, Nahid, the DIY mods) appears on it. Keep these invoices; independent-shop and DIY work often never reaches Carfax." },
+  { sev:"good", t:"No odometer rollback, clean title", p:"Mileage rises consistently across all records (226,074 in Aug 2025 to 237,898 in May 2026), and Carfax reports no total loss, no structural damage, and no title problems. The two reported events were both minor (2015 and 2020)." }
+];
+
+/* ============ STATE ============ */
+const STORE_KEY = "viper_service_tracker_v2";
+let checked = new Set();
+try{ const raw=localStorage.getItem(STORE_KEY); if(raw) checked=new Set(JSON.parse(raw)); }catch(e){}
+function persist(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify([...checked])); }catch(e){} }
+
+const FLAG_KEY = "viper_flags_cleared_v2";
+let clearedFlags = new Set();
+try{ const raw=localStorage.getItem(FLAG_KEY); if(raw) clearedFlags=new Set(JSON.parse(raw)); }catch(e){}
+function persistFlags(){ try{ localStorage.setItem(FLAG_KEY, JSON.stringify([...clearedFlags])); }catch(e){} }
+let showCleared=false;
+
+let filterStatus="all", activeCats=new Set(), query="", activeExpCat=null;
+const catList=[...new Set(RECORDS.map(r=>r.cat))];
+const whoLabel={nahid:"Nahid", diy:"DIY", hank:"Hank May's", check:"Verified", dealer:"Prestige VW", plan:"Planned"};
+const catLabel={acq:"Acquisition", service:"Service", repair:"Repair", tax:"Tax", mod:"Mods", inspect:"Inspection"};
+
+/* ============ MAINTENANCE RENDER ============ */
+function effStatus(r){ if(r.status==="upcoming" && checked.has(r.id)) return "done"; return r.status; }
+function matches(r){
+  const es=effStatus(r);
+  if(filterStatus!=="all" && es!==filterStatus) return false;
+  if(activeCats.size && !activeCats.has(r.cat)) return false;
+  if(query){ const h=(r.title+" "+r.cat+" "+(r.note||"")+" "+whoLabel[r.who]).toLowerCase(); if(!h.includes(query)) return false; }
+  return true;
+}
+function recCard(r){
+  const es=effStatus(r), isChk=checked.has(r.id);
+  const div=document.createElement("div");
+  div.className=`rec s-${es}`+(isChk?" checked":"");
+  const prio=(r.status!=="done"&&r.prio)?`<span class="prio ${r.prio}">${r.prio}</span>`:"";
+  const whoCls=({nahid:"nahid",diy:"diy",hank:"hank",check:"check",dealer:"dealer",plan:"plan"})[r.who]||"plan";
+  div.innerHTML=`
+    <div class="rec-head">
+      <span class="tell ${es}"></span>
+      <div class="rec-title"><span class="cat">${r.cat}</span>${r.title}</div>
+      ${prio}<span class="who ${whoCls}">${whoLabel[r.who]}</span><span class="caret">&#9654;</span>
+    </div>
+    <div class="rec-body"><div class="rec-body-inner">
+      <div class="meta">
+        ${r.date?`<span>Date: <b>${r.date}</b></span>`:""}
+        ${r.miles?`<span>Odo: <b>${r.miles}</b></span>`:""}
+        ${r.cost!=null?`<span>Cost: <b>${r.cost===0?"in visit total":"$"+r.cost}</b></span>`:`<span>Cost: <b>confirm</b></span>`}
+      </div>
+      <div class="note">${r.note}</div>
+      ${r.status==="upcoming"?`<button class="markbtn">${isChk?"&#10003; Done (undo)":"Mark done"}</button>`:""}
+    </div></div>`;
+  div.querySelector(".rec-head").onclick=()=>div.classList.toggle("open");
+  const mb=div.querySelector(".markbtn");
+  if(mb) mb.onclick=(e)=>{ e.stopPropagation(); checked.has(r.id)?checked.delete(r.id):checked.add(r.id); persist(); renderMaint(); renderStats(); };
+  return div;
+}
+function renderMaint(){
+  const list=document.getElementById("list"); list.innerHTML="";
+  const shown=RECORDS.filter(matches);
+  const order={done:0,upcoming:1,watch:2}, groups={done:[],upcoming:[],watch:[]};
+  shown.forEach(r=>groups[effStatus(r)].push(r));
+  const titles={done:"Completed by you",upcoming:"Anticipate next",watch:"Watch &amp; decisions"};
+  const pr={high:0,med:1,low:2,undefined:3};
+  let any=false;
+  ["done","upcoming","watch"].forEach(st=>{
+    let arr=groups[st]; if(!arr.length) return; any=true;
+    if(st!=="done") arr=arr.sort((a,b)=>pr[a.prio]-pr[b.prio]);
+    const lbl=document.createElement("div"); lbl.className="group-label";
+    lbl.innerHTML=`${titles[st]} <span style="color:var(--ink-dim);font-family:'JetBrains Mono',monospace;font-size:11px">${arr.length}</span>`;
+    list.appendChild(lbl); arr.forEach(r=>list.appendChild(recCard(r)));
+  });
+  if(!any){ const e=document.createElement("div"); e.className="empty"; e.textContent="No records match these filters."; list.appendChild(e); }
+}
+
+/* ============ EXPENSES RENDER ============ */
+function money(n){ return "$"+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function renderExpenses(){
+  const body=document.getElementById("expBody"); body.innerHTML="";
+  const rows=[...EXPENSES].sort((a,b)=>a.sort<b.sort?-1:1).filter(e=>!activeExpCat||e.cat===activeExpCat);
+  rows.forEach(e=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`
+      <td class="date">${e.d}</td>
+      <td><div>${e.item}</div><div class="exp-note">${e.note||""}</div><span class="pill ${e.cat}">${catLabel[e.cat]}</span></td>
+      <td style="color:var(--ink-mid)">${e.where||"-"}</td>
+      <td class="date">${e.pay||"-"}</td>
+      <td class="amt">${e.amt==null?'<span style="color:var(--warn)">confirm</span>':money(e.amt)}</td>`;
+    body.appendChild(tr);
+  });
+  // totals by category
+  const tot=document.getElementById("expTotals"); tot.innerHTML="";
+  const grand=EXPENSES.filter(e=>e.amt!=null).reduce((s,e)=>s+e.amt,0);
+  const byCat={};
+  EXPENSES.forEach(e=>{ if(e.amt!=null){ byCat[e.cat]=(byCat[e.cat]||0)+e.amt; } });
+  const gbox=document.createElement("div"); gbox.className="box";
+  gbox.innerHTML=`<div class="n">${money(grand)}</div><div class="l">Total logged (known)</div>`; tot.appendChild(gbox);
+  Object.keys(byCat).forEach(c=>{
+    const b=document.createElement("div"); b.className="box";
+    b.innerHTML=`<div class="n" style="font-size:19px">${money(byCat[c])}</div><div class="l">${catLabel[c]}</div>`; tot.appendChild(b);
+  });
+}
+function renderExpChips(){
+  const box=document.getElementById("expcats");
+  const cats=[...new Set(EXPENSES.map(e=>e.cat))];
+  const all=document.createElement("button"); all.className="chip"; all.textContent="All"; all.setAttribute("aria-pressed","true");
+  all.onclick=()=>{ activeExpCat=null; [...box.children].forEach(c=>c.setAttribute("aria-pressed","false")); all.setAttribute("aria-pressed","true"); renderExpenses(); };
+  box.appendChild(all);
+  cats.forEach(c=>{
+    const b=document.createElement("button"); b.className="chip"; b.textContent=catLabel[c]; b.setAttribute("aria-pressed","false");
+    b.onclick=()=>{ activeExpCat=c; [...box.children].forEach(x=>x.setAttribute("aria-pressed","false")); b.setAttribute("aria-pressed","true"); renderExpenses(); };
+    box.appendChild(b);
+  });
+}
+
+/* ============ HISTORY RENDER ============ */
+function renderHistory(){
+  const body=document.getElementById("histBody"); body.innerHTML="";
+  let tl=null;
+  HISTORY.forEach(h=>{
+    if(h.owner){ const band=document.createElement("div"); band.className="owner-band"; band.textContent=h.owner; body.appendChild(band);
+      tl=document.createElement("div"); tl.className="tl"; body.appendChild(tl); return; }
+    const it=document.createElement("div"); it.className="tl-item"+(h.major?" major":"")+(h.event?" event":"");
+    it.innerHTML=`<span class="tl-date">${h.d}</span>${h.mi?`<span class="tl-mi">${h.mi} mi</span>`:""}
+      <div class="tl-prov">${h.prov}</div><div class="tl-work">${h.work}</div>`;
+    (tl||body).appendChild(it);
+  });
+}
+
+/* ============ FLAGS RENDER ============ */
+function renderFlags(){
+  const body=document.getElementById("flagBody"); body.innerHTML="";
+  const sevLabel={high:"action",med:"reconcile",info:"note",good:"clean"};
+  const open=FLAGS.filter(f=>!clearedFlags.has(f.t));
+  const clearedCount=FLAGS.length-open.length;
+
+  const ctrl=document.createElement("div"); ctrl.className="flag-ctrl";
+  ctrl.innerHTML=`<span>${open.length} open &middot; ${clearedCount} cleared</span>
+    <span class="flag-ctrl-btns">
+      <button id="fc-toggle">${showCleared?"Hide cleared":"Show cleared"}</button>
+      <button id="fc-clearall">Clear all</button>
+      <button id="fc-restore">Restore all</button>
+    </span>`;
+  body.appendChild(ctrl);
+  document.getElementById("tabn-flags").textContent=open.length;
+  ctrl.querySelector("#fc-toggle").onclick=()=>{ showCleared=!showCleared; renderFlags(); };
+  ctrl.querySelector("#fc-clearall").onclick=()=>{ FLAGS.forEach(f=>clearedFlags.add(f.t)); persistFlags(); renderFlags(); renderStats(); };
+  ctrl.querySelector("#fc-restore").onclick=()=>{ clearedFlags.clear(); persistFlags(); renderFlags(); renderStats(); };
+
+  const list=showCleared?FLAGS:open;
+  if(!list.length){ const e=document.createElement("div"); e.className="empty"; e.textContent="All flags cleared. Use Restore all to bring them back."; body.appendChild(e); return; }
+  list.forEach(f=>{
+    const isC=clearedFlags.has(f.t);
+    const d=document.createElement("div"); d.className="flag sev-"+f.sev+(isC?" cleared":"");
+    d.innerHTML=`<h4><span class="sev">${sevLabel[f.sev]}</span>${f.t}</h4><p>${f.p}</p>
+      <button class="flagbtn">${isC?"&#8630; Restore":"&#10003; Clear"}</button>`;
+    d.querySelector(".flagbtn").onclick=()=>{ isC?clearedFlags.delete(f.t):clearedFlags.add(f.t); persistFlags(); renderFlags(); renderStats(); };
+    body.appendChild(d);
+  });
+}
+
+/* ============ STATS + CHROME ============ */
+function renderStats(){
+  const done=RECORDS.filter(r=>effStatus(r)==="done").length;
+  const open=RECORDS.filter(r=>effStatus(r)==="upcoming").length;
+  const spent=EXPENSES.filter(e=>e.amt!=null).reduce((s,e)=>s+e.amt,0);
+  const flags=FLAGS.filter(f=>f.sev==="high" && !clearedFlags.has(f.t)).length;
+  document.getElementById("stat-done").textContent=done;
+  document.getElementById("stat-open").textContent=open;
+  document.getElementById("stat-spent").textContent=money(spent);
+  document.getElementById("stat-flags").textContent=flags;
+}
+function renderOdo(){ const el=document.getElementById("odo"); el.innerHTML=""; ODO_DISPLAY.split("").forEach(d=>{ const s=document.createElement("span"); s.className="digit"; s.textContent=d; el.appendChild(s); }); }
+function renderCatChips(){
+  const box=document.getElementById("cats");
+  catList.forEach(c=>{
+    const b=document.createElement("button"); b.className="chip"; b.textContent=c; b.setAttribute("aria-pressed","false");
+    b.onclick=()=>{ activeCats.has(c)?(activeCats.delete(c),b.setAttribute("aria-pressed","false")):(activeCats.add(c),b.setAttribute("aria-pressed","true")); renderMaint(); };
+    box.appendChild(b);
+  });
+}
+
+document.querySelectorAll(".tab").forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected","false"));
+    t.setAttribute("aria-selected","true");
+    document.querySelectorAll(".panel-view").forEach(v=>v.classList.remove("active"));
+    document.getElementById("view-"+t.dataset.view).classList.add("active");
+  };
+});
+document.querySelectorAll(".seg button").forEach(b=>{
+  b.onclick=()=>{ document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed","false")); b.setAttribute("aria-pressed","true"); filterStatus=b.dataset.status; renderMaint(); };
+});
+document.getElementById("search").oninput=(e)=>{ query=e.target.value.trim().toLowerCase(); renderMaint(); };
+document.getElementById("reset").onclick=()=>{ checked.clear(); persist(); renderMaint(); renderStats(); };
+
+document.getElementById("tabn-exp").textContent=EXPENSES.length;
+document.getElementById("tabn-hist").textContent=HISTORY.filter(h=>!h.owner).length;
+document.getElementById("tabn-flags").textContent=FLAGS.length;
+
+renderOdo(); renderCatChips(); renderMaint(); renderExpChips(); renderExpenses(); renderHistory(); renderFlags(); renderStats();
+</script>
+</body>
+</html>
