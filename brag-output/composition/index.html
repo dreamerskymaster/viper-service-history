@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Viper Service History Launch</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --bg: #101318;
+        --panel: #1b202a;
+        --panel-border: #2b323d;
+        --glow: #66b2ff;
+        --glow-soft: rgba(102, 178, 255, 0.16);
+        --ok: #35c07a;
+        --warn: #f2a33c;
+        --ink: #e9edf2;
+        --ink-dim: #7a8494;
+        --font-display: 'Oswald', sans-serif;
+        --font-mono: 'JetBrains Mono', monospace;
+        --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg);
+        font-family: var(--font-body);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: radial-gradient(1200px 700px at 70% -10%, rgba(102, 178, 255, 0.12), transparent 60%),
+                    radial-gradient(900px 500px at -10% 20%, rgba(157, 123, 255, 0.08), transparent 55%),
+                    var(--bg);
+      }
+
+      .mesh {
+        position: absolute;
+        inset: 0;
+        background-size: 40px 40px;
+        background-image: 
+          linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        pointer-events: none;
+      }
+
+      .scene {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 60px 120px;
+        opacity: 0;
+      }
+
+      .cluster-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--font-mono);
+        font-size: 18px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--glow);
+        border: 1px solid rgba(102, 178, 255, 0.4);
+        border-radius: 999px;
+        padding: 10px 24px;
+        margin-bottom: 24px;
+        background: rgba(102, 178, 255, 0.08);
+        box-shadow: 0 0 25px rgba(102, 178, 255, 0.2);
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--glow);
+        box-shadow: 0 0 12px var(--glow);
+      }
+
+      .title {
+        font-family: var(--font-display);
+        font-size: 96px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        line-height: 0.95;
+        text-transform: uppercase;
+        text-align: center;
+        margin-bottom: 20px;
+      }
+
+      .subtitle {
+        font-size: 26px;
+        color: #aeb6c2;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        font-family: var(--font-display);
+        text-align: center;
+        margin-bottom: 40px;
+      }
+
+      .odo-row {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        background: #0d1015;
+        border: 1px solid var(--panel-border);
+        border-radius: 16px;
+        padding: 16px 36px;
+      }
+
+      .odo-label {
+        font-family: var(--font-mono);
+        font-size: 16px;
+        letter-spacing: 0.2em;
+        color: var(--ink-dim);
+        text-transform: uppercase;
+      }
+
+      .odo-digits {
+        display: flex;
+        gap: 6px;
+      }
+
+      .digit {
+        font-family: var(--font-mono);
+        font-weight: 700;
+        font-size: 38px;
+        color: var(--glow);
+        background: #141922;
+        border: 1px solid var(--panel-border);
+        border-radius: 8px;
+        padding: 6px 14px;
+        text-shadow: 0 0 16px rgba(102, 178, 255, 0.6);
+      }
+
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 24px;
+        width: 100%;
+        max-width: 1500px;
+      }
+
+      .stat-card {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 20px;
+        padding: 32px 36px;
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+      }
+
+      .stat-val {
+        font-family: var(--font-display);
+        font-size: 64px;
+        font-weight: 700;
+        line-height: 1;
+        margin-bottom: 8px;
+      }
+
+      .stat-val.ok { color: var(--ok); }
+      .stat-val.warn { color: var(--warn); }
+      .stat-val.glow { color: var(--glow); text-shadow: 0 0 20px rgba(102, 178, 255, 0.4); }
+
+      .stat-label {
+        font-size: 16px;
+        color: var(--ink-dim);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 500;
+      }
+
+      .card-row {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        width: 100%;
+        max-width: 1400px;
+      }
+
+      .m-card {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 16px;
+        padding: 24px 32px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .m-title {
+        font-size: 24px;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      .m-sub {
+        font-size: 16px;
+        color: var(--ink-dim);
+        font-family: var(--font-mono);
+        margin-top: 4px;
+      }
+
+      .m-pill {
+        padding: 8px 20px;
+        border-radius: 9999px;
+        font-family: var(--font-mono);
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+      }
+
+      .pill-ok {
+        background: rgba(53, 192, 122, 0.15);
+        color: var(--ok);
+        border: 1px solid rgba(53, 192, 122, 0.35);
+      }
+
+      .pill-warn {
+        background: rgba(242, 163, 60, 0.15);
+        color: var(--warn);
+        border: 1px solid rgba(242, 163, 60, 0.35);
+      }
+
+      .url-box {
+        margin-top: 36px;
+        display: inline-flex;
+        align-items: center;
+        gap: 16px;
+        background: rgba(102, 178, 255, 0.08);
+        border: 1px solid rgba(102, 178, 255, 0.3);
+        padding: 16px 36px;
+        border-radius: 9999px;
+        font-family: var(--font-mono);
+        font-size: 24px;
+        color: var(--glow);
+        text-shadow: 0 0 16px rgba(102, 178, 255, 0.4);
+      }
+    </style>
+  </head>
+  <body>
+    <audio id="bgm" data-start="0" data-duration="18.0" data-track-index="0" data-volume="0.85" src="assets/music/bgm.mp3"></audio>
+    <audio id="sfx-chime" data-start="0.4" data-duration="0.62" data-track-index="1" data-volume="0.6" src="assets/sfx/chime.ogg"></audio>
+    <audio id="sfx-click-1" data-start="4.8" data-duration="0.13" data-track-index="1" data-volume="0.6" src="assets/sfx/click.ogg"></audio>
+    <audio id="sfx-click-2" data-start="9.8" data-duration="0.13" data-track-index="1" data-volume="0.6" src="assets/sfx/click.ogg"></audio>
+    <audio id="sfx-chime-end" data-start="14.2" data-duration="0.62" data-track-index="1" data-volume="0.6" src="assets/sfx/chime.ogg"></audio>
+
+    <div id="root" data-composition-id="root" data-width="1920" data-height="1080">
+      <div class="mesh"></div>
+
+      <!-- Scene 1: Hook & Odometer -->
+      <div id="scene-1" class="scene">
+        <div class="cluster-badge"><span class="dot"></span> 2013 VOLKSWAGEN PASSAT 2.5L SE • CBUA</div>
+        <h1 class="title">Viper Service History</h1>
+        <div class="subtitle">Night-Time Instrument Cluster Service & Expense Log</div>
+        <div class="odo-row">
+          <span class="odo-label">Cluster Odometer</span>
+          <div class="odo-digits">
+            <span class="digit">1</span>
+            <span class="digit">1</span>
+            <span class="digit">8</span>
+            <span class="digit">,</span>
+            <span class="digit">4</span>
+            <span class="digit">2</span>
+            <span class="digit">0</span>
+          </div>
+          <span class="odo-label">MI</span>
+        </div>
+      </div>
+
+      <!-- Scene 2: Telemetry Stats -->
+      <div id="scene-2" class="scene">
+        <div class="cluster-badge"><span class="dot"></span> FLEET MAINTENANCE TELEMETRY</div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-val ok">21</div>
+            <div class="stat-label">Verified Jobs Done</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val warn">3</div>
+            <div class="stat-label">Upcoming Maintenance</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val glow">$1,842</div>
+            <div class="stat-label">Tracked Investment</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val ok">0</div>
+            <div class="stat-label">Active Flags (Reconciled)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scene 3: Maintenance Cards -->
+      <div id="scene-3" class="scene">
+        <div class="cluster-badge"><span class="dot"></span> RECONCILED MAINTENANCE LOG</div>
+        <div class="card-row">
+          <div class="m-card">
+            <div>
+              <div class="m-title">Transmission Fluid & Filter Service</div>
+              <div class="m-sub">114,800 mi • Hank May's Auto Repair • OEM Fluid Spec</div>
+            </div>
+            <span class="m-pill pill-ok">✓ VERIFIED DONE</span>
+          </div>
+          <div class="m-card">
+            <div>
+              <div class="m-title">Brake Vacuum Pump Re-Seal</div>
+              <div class="m-sub">116,200 mi • DIY Maintenance • RKX Gasket Kit</div>
+            </div>
+            <span class="m-pill pill-ok">✓ VERIFIED DONE</span>
+          </div>
+          <div class="m-card">
+            <div>
+              <div class="m-title">Accessory Serpentine Belt & Tensioner</div>
+              <div class="m-sub">Next scheduled milestone: 120,000 mi</div>
+            </div>
+            <span class="m-pill pill-warn">⚡ UPCOMING WATCH</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scene 4: Offline & Zero Build CTA -->
+      <div id="scene-4" class="scene">
+        <div class="cluster-badge"><span class="dot"></span> ZERO DEPENDENCIES • ZERO BUILD STEP</div>
+        <h2 style="font-family: var(--font-display); font-size: 78px; text-transform: uppercase; text-align: center; margin-bottom: 16px;">One File. Pure Browser Power.</h2>
+        <p style="font-size: 26px; color: #aeb6c2; text-align: center; max-width: 900px;">Self-contained HTML, CSS, and Vanilla JS with offline localStorage state persistence.</p>
+        <div class="url-box">
+          <span>🏎️ dreamerskymaster.github.io/viper-service-history</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
+
+      // Scene 1: 0.0s - 4.5s
+      tl.to("#scene-1", { opacity: 1, duration: 0.8, y: 0, startAt: { y: 20 } }, 0.2)
+        .to("#scene-1", { opacity: 0, duration: 0.5, y: -20 }, 4.2);
+
+      // Scene 2: 4.5s - 9.2s
+      tl.to("#scene-2", { opacity: 1, duration: 0.8, scale: 1, startAt: { scale: 0.95 } }, 4.7)
+        .to("#scene-2", { opacity: 0, duration: 0.5, y: -20 }, 9.0);
+
+      // Scene 3: 9.2s - 14.0s
+      tl.to("#scene-3", { opacity: 1, duration: 0.8, y: 0, startAt: { y: 20 } }, 9.4)
+        .to("#scene-3", { opacity: 0, duration: 0.5, y: -20 }, 13.8);
+
+      // Scene 4: 14.0s - 18.0s
+      tl.to("#scene-4", { opacity: 1, duration: 0.8, y: 0, startAt: { y: 20 } }, 14.2)
+        .to("#scene-4", { opacity: 0, duration: 0.6 }, 17.4);
+    </script>
+  </body>
+</html>

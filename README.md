@@ -1,8 +1,19 @@
 # Viper Service History
 
-An interactive, single file service and expense dashboard for a 2013 Volkswagen Passat SE (nicknamed "Viper"). It tracks completed maintenance, upcoming work, a full owner and Carfax timeline, every dollar spent, and a set of reconciliation notes ("flags"), all styled like a night time instrument cluster.
+[![Live Demo](https://img.shields.io/badge/Live-Demo-66b2ff?style=for-the-badge&logo=google-chrome&logoColor=white)](https://dreamerskymaster.github.io/viper-service-history/)
+[![Launch Video](https://img.shields.io/badge/Launch%20Video-MP4-ff0055?style=for-the-badge&logo=youtube&logoColor=white)](brag-output/brag.mp4)
+[![Architecture: Zero--Build](https://img.shields.io/badge/Architecture-Zero--Build-10b981?style=for-the-badge)](https://developer.mozilla.org/en-US/docs/Learn/JavaScript/First_steps/What_is_JavaScript)
+[![License: Reference](https://img.shields.io/badge/License-Reference-yellow.svg?style=for-the-badge)](LICENSE)
 
-No build step, no framework, no server. It is one self contained HTML file that runs in any modern browser and saves your progress locally.
+An interactive, single-file service and expense dashboard for a 2013 Volkswagen Passat SE (nicknamed "Viper"), styled like a night-time instrument cluster with offline localStorage persistence.
+
+![Viper Service History Demo](docs/demo.gif)
+
+## Run Locally
+Double-click `index.html` or run:
+```bash
+python3 -m http.server 8000
+```
 
 ## Live site
 

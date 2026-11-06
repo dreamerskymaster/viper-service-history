@@ -16,3 +16,6 @@ desktop.ini
 # Local scratch
 /tmp/
 *.bak
+
+.hyperframes/
+
